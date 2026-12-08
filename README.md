@@ -1,4 +1,4 @@
-<div align="center">
+<div[Website](https://rwrz.github.io/ai-cost-proxy/) |  align="center">
 
 <img src="docs/images/logo.svg" alt="" width="72">
 
