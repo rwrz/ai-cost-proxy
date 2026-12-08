@@ -6,7 +6,7 @@
 
 #### Know what every AI call costs: per user, per feature, per anything you want.
 
-[Quickstart](#quickstart) | [How it works](docs/how-it-works.md) | [Integration](docs/integration.md) | [Metering contract](docs/metering-contract.md) | [Design notes](docs/design-notes.md)
+[Website](https://rwrz.github.io/ai-cost-proxy/) | [Quickstart](#quickstart) | [How it works](docs/how-it-works.md) | [Integration](docs/integration.md) | [Metering contract](docs/metering-contract.md) | [Design notes](docs/design-notes.md)
 
 [![ci](https://github.com/rwrz/ai-cost-proxy/actions/workflows/ci.yml/badge.svg)](https://github.com/rwrz/ai-cost-proxy/actions/workflows/ci.yml)
 [![license](https://img.shields.io/github/license/rwrz/ai-cost-proxy)](LICENSE)
