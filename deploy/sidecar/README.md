@@ -4,7 +4,7 @@ A sidecar is a second copy of this service on the **same machine** as a
 latency-sensitive consumer, in production a real-time voice agent. It holds
 the provider credentials, relays traffic over loopback, and forwards priced
 usage to the central control plane. It has **no database**. See
-[Sidecar mode](../../README.md#sidecar-mode-why-a-second-copy-of-the-relay-exists)
+[Sidecar mode](../../docs/how-it-works.md#sidecar-mode-why-a-second-copy-of-the-relay-exists)
 for why it exists.
 
 ## The two keys

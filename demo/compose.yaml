@@ -1,0 +1,55 @@
+# The whole thing on your machine with fictitious data:
+#
+#   docker compose -f demo/compose.yaml up --build
+#
+# then open http://localhost:8898 (user admin, password demo). The relay
+# itself listens on :8899 with the key demo-key; it holds no provider keys,
+# so it refuses real calls until you add one below.
+name: ai-cost-proxy-demo
+
+services:
+  postgres:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_PASSWORD: demo
+      POSTGRES_DB: aicp
+    healthcheck:
+      test: ["CMD", "pg_isready", "-U", "postgres"]
+      interval: 2s
+      retries: 30
+
+  migrate:
+    build: ..
+    pull_policy: build
+    image: ai-cost-proxy:demo
+    command: ["migrate", "up"]
+    environment: &db
+      DB_URL: postgres://postgres:demo@postgres:5432/aicp?sslmode=disable
+    depends_on:
+      postgres: { condition: service_healthy }
+
+  relay:
+    image: ai-cost-proxy:demo
+    pull_policy: never # built by the migrate service above
+    environment:
+      <<: *db
+      LISTEN_ADDR: :8899
+      CONSOLE_ADDR: :8898
+      CONSOLE_PASSWORD: demo
+      CONSOLE_TIMEZONE: UTC
+      RELAY_AUTH_KEYS: demo-key:demo
+      # OPENAI_API_KEY: sk-...   any provider key you add is metered for real
+    ports:
+      - "127.0.0.1:8899:8899"
+      - "127.0.0.1:8898:8898"
+    depends_on:
+      migrate: { condition: service_completed_successfully }
+
+  # 30 days of fictitious history, then a call every few seconds, so the
+  # console has something to show and its live view moves.
+  seed:
+    build: { context: .., target: seed }
+    command: ["-db", "postgres://postgres:demo@postgres:5432/aicp?sslmode=disable",
+              "-not-production", "-wipe", "-days", "30", "-follow", "-pricing", "/app/pricing.toml"]
+    depends_on:
+      migrate: { condition: service_completed_successfully }

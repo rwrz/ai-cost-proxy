@@ -13,6 +13,7 @@ import (
 	"errors"
 	"flag"
 	"fmt"
+	"hash/fnv"
 	"log"
 	"math"
 	"math/rand/v2"
@@ -169,20 +170,43 @@ func user(r *rand.Rand, prefix string, n int) string {
 	return fmt.Sprintf("%s-%04d", prefix, i+1)
 }
 
+// planOf gives each user a stable plan, so the console can show spend by a
+// caller-defined attr across every tenant. Batch jobs have no user and no plan.
+func planOf(user string) string {
+	h := fnv.New32a()
+	h.Write([]byte(user))
+	switch v := h.Sum32() % 100; {
+	case v < 70:
+		return "free"
+	case v < 94:
+		return "pro"
+	default:
+		return "team"
+	}
+}
+
 func id(r *rand.Rand) string { return fmt.Sprintf("%08x", r.Uint32()) }
 
 func hour(r *rand.Rand, h, start, end time.Time, scale float64) []event {
 	a := activity(h, start, end) * scale * span.Hours()
 	var out []event
-	add := func(e event) { out = append(out, e) }
+	add := func(e event) {
+		if e.user != "" {
+			if e.attrs == nil {
+				e.attrs = map[string]string{}
+			}
+			e.attrs["plan"] = planOf(e.user)
+		}
+		out = append(out, e)
+	}
 
-	// hubbly: an assistant per location, metered per conversation.
+	// support-bot: an assistant per location, metered per conversation.
 	for range poisson(r, 6*a) {
 		conv, loc, u := id(r), pick(r, locations), user(r, "hub", 400)
 		t := within(r, h)
 		for turn := range 2 + r.IntN(7) {
 			in := tokens(r, 2600+float64(turn)*400)
-			add(event{tenant: "hubbly", user: u, module: "assistant", feature: "chat_reply",
+			add(event{tenant: "support-bot", user: u, module: "assistant", feature: "chat_reply",
 				provider: "gemini", model: "gemini-3.8-flash", modality: "llm", unit: "tokens",
 				in: in, cached: int64(float64(in) * (0.35 + 0.4*r.Float64())), out: tokens(r, 320),
 				at: t.Add(time.Duration(turn) * 40 * time.Second), entityType: "conversation", entityID: conv,
@@ -191,28 +215,28 @@ func hour(r *rand.Rand, h, start, end time.Time, scale float64) []event {
 	}
 	if h.Hour() == 9 && span == time.Hour {
 		for _, loc := range locations {
-			add(event{tenant: "hubbly", module: "summaries", feature: "daily_digest",
+			add(event{tenant: "support-bot", module: "summaries", feature: "daily_digest",
 				provider: "gemini", model: "gemini-3.7-flash", modality: "llm", unit: "tokens",
 				in: tokens(r, 24000), out: tokens(r, 1400), at: within(r, h),
 				attrs: map[string]string{"location": loc}})
 		}
 	}
 
-	// monorepo: back-office jobs.
+	// back-office: batch jobs.
 	for range poisson(r, 14*a) {
 		in := tokens(r, 3800)
-		add(event{tenant: "monorepo", user: user(r, "ops", 40), module: "backend", feature: "doc_extract",
+		add(event{tenant: "back-office", user: user(r, "ops", 40), module: "backend", feature: "doc_extract",
 			provider: "openai", model: "gpt-5-mini", modality: "llm", unit: "tokens",
 			in: in, cached: in / 5, out: tokens(r, 600), at: within(r, h),
 			entityType: "document", entityID: id(r)})
 	}
 	for range poisson(r, 22*a) {
-		add(event{tenant: "monorepo", module: "backend", feature: "classification",
+		add(event{tenant: "back-office", module: "backend", feature: "classification",
 			provider: "gemini", model: "gemini-3.5-flash-lite", modality: "llm", unit: "tokens",
 			in: tokens(r, 900), out: tokens(r, 40), at: within(r, h)})
 	}
 	for range poisson(r, 0.35*a) {
-		add(event{tenant: "monorepo", user: user(r, "ops", 40), module: "reports", feature: "report_gen",
+		add(event{tenant: "back-office", user: user(r, "ops", 40), module: "reports", feature: "report_gen",
 			provider: "openai", model: "gpt-5.6-terra", modality: "llm", unit: "tokens",
 			in: tokens(r, 42000), out: tokens(r, 6000), at: within(r, h), entityType: "report", entityID: id(r)})
 	}
