@@ -8,6 +8,9 @@ import (
 	"net/http"
 	"runtime/debug"
 	"time"
+	// The zone database rides in the binary (~450 KB): the runtime image has no
+	// zoneinfo, and CONSOLE_TIMEZONE must not depend on what the host mounts.
+	_ "time/tzdata"
 
 	"github.com/jackc/pgx/v5/pgxpool"
 

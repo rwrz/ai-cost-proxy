@@ -7,6 +7,8 @@ import (
 	"log/slog"
 	"net"
 	"net/http"
+	"os/exec"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -164,5 +166,18 @@ func TestStartConsoleServesTheLedgerOrSaysWhyNot(t *testing.T) {
 		if !strings.Contains(logged.String(), c.says) {
 			t.Errorf("the log does not say %q: %s", c.says, logged.String())
 		}
+	}
+}
+
+// TestServerCarriesItsOwnZoneData: the runtime image has no zoneinfo, and a
+// test run on a host that has one would pass whether or not the binary embeds
+// it. So the contract is checked where it lives, in the binary's dependencies.
+func TestServerCarriesItsOwnZoneData(t *testing.T) {
+	out, err := exec.Command("go", "list", "-deps", ".").Output()
+	if err != nil {
+		t.Fatalf("go list: %v", err)
+	}
+	if !slices.Contains(strings.Fields(string(out)), "time/tzdata") {
+		t.Error("cmd/server does not embed time/tzdata: CONSOLE_TIMEZONE fails in an image without zoneinfo")
 	}
 }
